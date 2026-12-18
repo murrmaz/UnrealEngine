@@ -24,6 +24,12 @@
 			"TargetDenyList": [ "Server" ]
 		},
 		{
+			"Name": "WmfMedia",
+			"Type": "Editor",
+			"LoadingPhase": "PostConfigInit",
+			"PlatformAllowList": [ "Linux" ]
+		},
+		{
 			"Name": "WmfMediaEditor",
 			"Type": "Editor",
 			"LoadingPhase": "PostEngineInit",

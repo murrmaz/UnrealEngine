@@ -1,7 +1,7 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 // Use of this file is governed by the Unreal Engine End User License Agreement in LICENSE.txt (https://www.unrealengine.com/eula), unless a custom license from Epic governs your use.
 
-#if defined(PLATFORM_WINDOWS) && PLATFORM_WINDOWS
+#if PLATFORM_WINDOWS || WITH_EDITOR // Other editor hosts compile these shaders when cooking for Windows
 
 #include "ExrSwizzlingShader.h"
 #include "GlobalShader.h"

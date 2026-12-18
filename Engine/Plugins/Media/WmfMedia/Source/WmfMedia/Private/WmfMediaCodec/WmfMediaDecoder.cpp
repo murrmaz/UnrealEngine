@@ -4,9 +4,10 @@
 #include "WmfMediaCodec/WmfMediaDecoder.h"
 
 #include "IWmfMediaModule.h"
-#include "Windows/AllowWindowsPlatformTypes.h"
 
 #if WMFMEDIA_SUPPORTED_PLATFORM
+
+#include "Windows/AllowWindowsPlatformTypes.h"
 
 #include <d3d11.h>
 
@@ -722,7 +723,7 @@ HRESULT WmfMediaDecoder::ProcessInput(DWORD dwInputStreamID, IMFSample* pSample,
 	return hr;
 }
 
-#endif // WMFMEDIA_SUPPORTED_PLATFORM
-
 #include "Windows/HideWindowsPlatformTypes.h"
+
+#endif // WMFMEDIA_SUPPORTED_PLATFORM
 

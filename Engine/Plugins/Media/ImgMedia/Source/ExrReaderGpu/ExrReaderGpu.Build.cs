@@ -9,13 +9,14 @@ namespace UnrealBuildTool.Rules
 		{
 			bEnableExceptions = true;
 			AutoRTFM.DefaultMode = AutoRTFMMode.Uninstrumented;
-			bUseRTTI = true;
+			bUseRTTI = Target.Platform.IsInGroup(UnrealPlatformGroup.Windows); // For OpenEXR, which only Windows uses here
 
 			PublicDependencyModuleNames.AddRange(
 				new string[] {
 					"Core",
 					"CoreUObject",
 					"RenderCore",
+					"RHI",
 					"Projects",
 				});
 

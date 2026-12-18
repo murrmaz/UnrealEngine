@@ -39,6 +39,13 @@ public:
 
 	static bool ShouldCompilePermutation(const FGlobalShaderPermutationParameters& Parameters)
 	{
+#if !PLATFORM_WINDOWS
+		// Only cooking for Windows needs these shaders on other hosts.
+		if (!IsD3DPlatform(Parameters.Platform))
+		{
+			return false;
+		}
+#endif
 		return IsFeatureLevelSupported(Parameters.Platform, ERHIFeatureLevel::SM5)
 			|| (IsPCPlatform(Parameters.Platform) && !IsOpenGLPlatform(Parameters.Platform)); // to support mobile emulation on PC
 	}

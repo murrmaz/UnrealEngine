@@ -3,6 +3,10 @@
 
 #pragma once
 
+#include "CoreTypes.h"
+
+#if PLATFORM_WINDOWS
+
 #include "guiddef.h"
 
 #include "Microsoft/COMPointer.h"
@@ -26,3 +30,5 @@ public:
 	}
 	virtual bool IsHardwareAccelerated() const { return false; }
 };
+
+#endif // PLATFORM_WINDOWS

@@ -3,9 +3,10 @@
 
 #pragma once
 
-#if defined(PLATFORM_WINDOWS) && PLATFORM_WINDOWS
+#if PLATFORM_WINDOWS || WITH_EDITOR // Other editor hosts compile these shaders when cooking for Windows
 
 #include "CoreMinimal.h"
+#include "DataDrivenShaderPlatformInfo.h"
 #include "GlobalShader.h"
 #include "ShaderParameterUtils.h"
 #include "ShaderParameterStruct.h"
@@ -20,6 +21,11 @@ public:
 	FExrSwizzleVS(const ShaderMetaType::CompiledShaderInitializerType& Initializer)
 		: FGlobalShader(Initializer)
 	{}
+
+	static bool ShouldCompilePermutation(const FGlobalShaderPermutationParameters& Parameters)
+	{
+		return PLATFORM_WINDOWS || IsD3DPlatform(Parameters.Platform);
+	}
 };
 
 /** Pixel shader swizzle RGB planar buffer data into proper RGBA texture. */
@@ -45,5 +51,10 @@ class FExrSwizzlePS : public FGlobalShader
 		SHADER_PARAMETER(uint32, EOTF)
 		SHADER_PARAMETER(FMatrix44f, ColorSpaceMatrix)
 	END_SHADER_PARAMETER_STRUCT()
+
+	static bool ShouldCompilePermutation(const FGlobalShaderPermutationParameters& Parameters)
+	{
+		return PLATFORM_WINDOWS || IsD3DPlatform(Parameters.Platform);
+	}
 };
 #endif

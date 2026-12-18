@@ -15,7 +15,7 @@ DEFINE_LOG_CATEGORY(LogExrReaderGpu);
 
 void FExrReaderGpuModule::StartupModule()
 {
-#if PLATFORM_WINDOWS
+#if PLATFORM_WINDOWS || WITH_EDITOR // Other editor hosts compile these shaders when cooking for Windows
 	FString PluginShaderDir = FPaths::Combine(IPluginManager::Get().FindPlugin(TEXT("ImgMedia"))->GetBaseDir(), TEXT("Shaders"));
 	AddShaderSourceDirectoryMapping(TEXT("/Plugin/ExrReaderShaders"), PluginShaderDir);
 #endif

@@ -57,6 +57,12 @@
 			"LoadingPhase" : "PostConfigInit",
 			"PlatformAllowList" : [ "Win64" ],
 			"TargetDenyList" : [ "Server" ]
+		},
+		{
+			"Name" : "ExrReaderGpu",
+			"Type" : "Editor",
+			"LoadingPhase" : "PostConfigInit",
+			"PlatformAllowList" : [ "Linux" ]
 		}
 	],
 	"Plugins":

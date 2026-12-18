@@ -102,12 +102,15 @@ public:
 
 	virtual void StartupModule() override
 	{
-#if WMFMEDIA_SUPPORTED_PLATFORM
+#if WMFMEDIA_SUPPORTED_PLATFORM || WITH_EDITOR
+		// Other editor hosts load this module only to compile its shaders when cooking for Windows.
 
 		// Maps virtual shader source directory /Plugin/WmfMedia to the plugin's actual Shaders directory.
 		FString PluginShaderDir = FPaths::Combine(IPluginManager::Get().FindPlugin(TEXT("WmfMedia"))->GetBaseDir(), TEXT("Shaders"));
 		AddShaderSourceDirectoryMapping(TEXT("/Plugin/WmfMedia"), PluginShaderDir);
+#endif
 
+#if WMFMEDIA_SUPPORTED_PLATFORM
 		// load required libraries
 		if (!LoadRequiredLibraries())
 		{
