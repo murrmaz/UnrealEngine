@@ -13,6 +13,7 @@
 #include "CookedEditorTargetPlatformControls.h"
 #endif
 #include "IWindowsTargetPlatformSettingsModule.h"
+#include "Windows/WindowsPlatformProperties.h"
 
 #define LOCTEXT_NAMESPACE "FWindowsTargetPlatformControlsModule"
 

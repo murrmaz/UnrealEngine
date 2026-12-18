@@ -34,6 +34,6 @@
 	#define D3D12RHI_SUPPORTS_OPACITY_MICROMAPS     1
 
 	#define FD3D12_TEXTURE_DATA_PITCH_ALIGNMENT		D3D12_TEXTURE_DATA_PITCH_ALIGNMENT
-#else
+#elif !PLATFORM_LINUX // Linux compiles D3D12 shaders but has no D3D12 RHI
 	#include "D3D12RHIPlatformPublic.h"
 #endif

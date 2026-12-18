@@ -4,10 +4,15 @@
 #pragma once
 
 #include "HLSLReservedSpaces.h"
+#if PLATFORM_WINDOWS
 #include "Windows/WindowsHWrapper.h"
+#endif
 #include "ShaderCompilerCommon.h"
 
 DECLARE_LOG_CATEGORY_EXTERN(LogD3DShaderCompiler, Log, All)
+
+/** Whether shader model 5 can be compiled. FXC (d3dcompiler_47.dll) only exists for Windows, so other hosts only compile shader model 6. */
+#define UE_D3D_SHADER_COMPILER_FXC PLATFORM_WINDOWS
 
 struct FShaderTarget;
 

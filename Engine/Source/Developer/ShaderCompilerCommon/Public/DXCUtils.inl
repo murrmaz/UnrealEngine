@@ -85,7 +85,7 @@ static HRESULT RetrieveDebugNameAndBlob(TRefCountPtr<IDxcResult>& CompileResult,
 	check(CompileResult->HasOutput(DXC_OUT_SHADER_HASH));
 	{
 		TRefCountPtr<IDxcBlob> HashBlob;
-		TRefCountPtr<IDxcBlobUtf16> OutputNameUnused;
+		TRefCountPtr<IDxcBlobWide> OutputNameUnused;
 
 		HRESULT HashResult = CompileResult->GetOutput(DXC_OUT_SHADER_HASH, __uuidof(IDxcBlob), (void**)HashBlob.GetInitReference(), OutputNameUnused.GetInitReference());
 		check(SUCCEEDED(HashResult));
@@ -97,11 +97,11 @@ static HRESULT RetrieveDebugNameAndBlob(TRefCountPtr<IDxcResult>& CompileResult,
 	if (OutDebugBlob && CompileResult->HasOutput(DXC_OUT_PDB))
 	{
 		// If the PDB blob exists, we get its name at the same time.
-		TRefCountPtr<IDxcBlobUtf16> DebugBlobName;
+		TRefCountPtr<IDxcBlobWide> DebugBlobName;
 		Result = CompileResult->GetOutput(DXC_OUT_PDB, __uuidof(IDxcBlob), (void**)OutDebugBlob, DebugBlobName.GetInitReference());
 		if (SUCCEEDED(Result))
 		{
-			OutDebugBlobName = DebugBlobName->GetStringPointer();
+			OutDebugBlobName = WCHAR_TO_TCHAR(DebugBlobName->GetStringPointer());
 		}
 	}
 	else

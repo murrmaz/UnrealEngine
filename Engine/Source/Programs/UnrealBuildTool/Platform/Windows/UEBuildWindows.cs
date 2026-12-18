@@ -1927,6 +1927,35 @@ namespace UnrealBuildTool
 		/// <param name="target">The target being build</param>
 		public override void ModifyModuleRulesForOtherPlatform(string moduleName, ModuleRules rules, ReadOnlyTargetRules target)
 		{
+			// Only x64 Linux hosts can cook for Windows, since DXC is not built for Linux on Arm64. WinGDK and other derived platforms are not supported.
+			if (Platform != UnrealTargetPlatform.Win64 || target.Platform != UnrealTargetPlatform.Linux)
+			{
+				return;
+			}
+
+			// don't do any target platform stuff if the platform is not available
+			if (!UEBuildPlatform.IsPlatformAvailableForTarget(Platform, target, ignoreSDKCheck: true))
+			{
+				return;
+			}
+
+			bool buildTargetPlatform = moduleName == "Engine" && !target.bBuildRequiresCookedData && target.bBuildDeveloperTools;
+
+			// allow standalone tools to use target platform modules, without needing Engine
+			buildTargetPlatform |= moduleName == "TargetPlatform" && target.bForceBuildTargetPlatforms;
+
+			if (buildTargetPlatform)
+			{
+				rules.DynamicallyLoadedModuleNames.Add("WindowsTargetPlatformSettings");
+				rules.DynamicallyLoadedModuleNames.Add("WindowsTargetPlatformControls");
+				rules.DynamicallyLoadedModuleNames.Add("WindowsTargetPlatform");
+			}
+
+			if (moduleName == ShaderFormatAnchorModuleName &&
+				(target.bForceBuildShaderFormats || (!target.bBuildRequiresCookedData && target.bBuildWithEditorOnlyData && target.Type != TargetType.Program)))
+			{
+				rules.DynamicallyLoadedModuleNames.Add("ShaderFormatD3D");
+			}
 		}
 
 		/// <summary>

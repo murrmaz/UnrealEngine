@@ -9,6 +9,7 @@
 #include "Modules/ModuleManager.h"
 #include "UObject/Package.h"
 #include "UObject/WeakObjectPtr.h"
+#include "Windows/WindowsPlatformProperties.h"
 #if WITH_ENGINE
 #include "CookedEditorTargetPlatformSettings.h"
 #endif

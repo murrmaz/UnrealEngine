@@ -50,6 +50,17 @@ public class ShaderFormatD3D : ModuleRules
 			);
         }
 
+		else if (Target.Platform == UnrealTargetPlatform.Linux)
+		{
+			// Only DXC runs on Linux, so only shader model 6 is compiled there. The D3D headers are the ones DXC is built with.
+			AddEngineThirdPartyPrivateStaticDependencies(Target, "ShaderConductor");
+
+			string DirectXHeadersPath = Path.Combine(Target.UEThirdPartySourceDirectory, "ShaderConductor", "ShaderConductor", "External", "DirectXShaderCompiler", "external", "DirectX-Headers", "include");
+			PublicSystemIncludePaths.Add(DirectXHeadersPath);
+			PublicSystemIncludePaths.Add(Path.Combine(DirectXHeadersPath, "directx"));
+			PublicSystemIncludePaths.Add(Path.Combine(DirectXHeadersPath, "wsl", "stubs"));
+		}
+
 		AddEngineThirdPartyPrivateStaticDependencies(Target, "AgilitySDK");
 
 		// DXC API headers

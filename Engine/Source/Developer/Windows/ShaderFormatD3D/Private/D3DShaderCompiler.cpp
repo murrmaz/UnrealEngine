@@ -22,6 +22,8 @@
 
 #define DEBUG_SHADERS 0
 
+#if UE_D3D_SHADER_COMPILER_FXC
+
 // D3D doesn't define a mask for this, so we do so here
 #define SHADER_OPTIMIZATION_LEVEL_MASK (D3DCOMPILE_OPTIMIZATION_LEVEL0 | D3DCOMPILE_OPTIMIZATION_LEVEL1 | D3DCOMPILE_OPTIMIZATION_LEVEL2 | D3DCOMPILE_OPTIMIZATION_LEVEL3)
 
@@ -108,6 +110,8 @@ static void D3D11FilterShaderCompileWarnings(const FString& CompileWarnings, TAr
 	}
 }
 
+#endif // UE_D3D_SHADER_COMPILER_FXC
+
 // @return 0 if not recognized
 static const TCHAR* GetShaderProfileName(const FShaderCompilerInput& Input, ED3DShaderModel ShaderModel)
 {
@@ -153,6 +157,8 @@ static const TCHAR* GetShaderProfileName(const FShaderCompilerInput& Input, ED3D
 	checkfSlow(false, TEXT("Unexpected shader frequency"));
 	return nullptr;
 }
+
+#if UE_D3D_SHADER_COMPILER_FXC
 
 /**
  * D3D11CreateShaderCompileCommandLine - takes shader parameters used to compile with the DX11
@@ -1361,6 +1367,8 @@ bool CompileAndProcessD3DShaderFXC(
 	return bSuccess;
 }
 
+#endif // UE_D3D_SHADER_COMPILER_FXC
+
 struct FD3DShaderParameterParserPlatformConfiguration : public FShaderParameterParser::FPlatformConfiguration
 {
 	FD3DShaderParameterParserPlatformConfiguration(const FShaderCompilerInput& Input)
@@ -1426,6 +1434,14 @@ struct FD3DShaderParameterParserPlatformConfiguration : public FShaderParameterP
 void CompileD3DShader(const FShaderCompilerInput& Input, const FShaderPreprocessOutput& InPreprocessOutput, FShaderCompilerOutput& Output, ED3DShaderModel ShaderModel)
 {
 	TRACE_CPUPROFILER_EVENT_SCOPE(CompileD3DShader);
+
+#if !UE_D3D_SHADER_COMPILER_FXC
+	if (!DoesShaderModelRequireDXC(ShaderModel))
+	{
+		Output.AddErrorf(TEXT("Shader format %s needs FXC, which is only available on Windows. Target PCD3D_SM6 to compile D3D shaders on this host."), *Input.ShaderFormat.ToString());
+		return;
+	}
+#endif
 
 	const TCHAR* ShaderProfile = GetShaderProfileName(Input, ShaderModel);
 
@@ -1506,9 +1522,13 @@ void CompileD3DShader(const FShaderCompilerInput& Input, const FShaderPreprocess
 		UE::ShaderCompilerCommon::ApplyFinalShaderSource(Output, Input, PreprocessedSource);
 	}
 
+#if UE_D3D_SHADER_COMPILER_FXC
 	const bool bSuccess = DoesShaderModelRequireDXC(ShaderModel)
 		? CompileAndProcessD3DShaderDXC(Input, PreprocessedSource, EntryPointName, ShaderParameterParser, ShaderProfile, ShaderModel, false, Output)
 		: CompileAndProcessD3DShaderFXC(Input, PreprocessedSource, EntryPointName, ShaderParameterParser, ShaderProfile, ShaderModel, false, Output);
+#else
+	const bool bSuccess = CompileAndProcessD3DShaderDXC(Input, PreprocessedSource, EntryPointName, ShaderParameterParser, ShaderProfile, ShaderModel, false, Output);
+#endif
 
 	if (!bSuccess && !Output.Errors.Num())
 	{

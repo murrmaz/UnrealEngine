@@ -16,28 +16,7 @@
 #include "ShaderPreprocessTypes.h"
 #include "RayTracingDefinitions.h"
 
-// D3D doesn't define a mask for this, so we do so here
-#define SHADER_OPTIMIZATION_LEVEL_MASK (D3DCOMPILE_OPTIMIZATION_LEVEL0 | D3DCOMPILE_OPTIMIZATION_LEVEL1 | D3DCOMPILE_OPTIMIZATION_LEVEL2 | D3DCOMPILE_OPTIMIZATION_LEVEL3)
-
-// Disable macro redefinition warning for compatibility with Windows SDK 8+
-#pragma warning(push)
-#pragma warning(disable : 4005)	// macro redefinition
-
-#include "Windows/AllowWindowsPlatformTypes.h"
-	#include <D3D12.h>
-	#include <D3Dcompiler.h>
-	#include <d3d11Shader.h>
-	#include "amd_ags.h"
-#include "Windows/HideWindowsPlatformTypes.h"
-#undef DrawText
-
-#pragma warning(pop)
-
-#include <dxc/dxcapi.h>
-#include <dxc/Support/dxcapi.use.h>
-#include <dxc/Support/ErrorCodes.h>
-#include <dxc/DXIL/DxilConstants.h>
-#include <d3d12shader.h>
+#include "D3DShaderCompilerPlatform.h"
 
 THIRD_PARTY_INCLUDES_START
 	#include <string>
@@ -354,7 +333,7 @@ public:
 		return DumpDisasmFilename;
 	}
 
-	void GetCompilerArgsNoEntryNoProfileNoDisasm(TArray<const WCHAR*>& Out) const
+	void GetCompilerArgsNoEntryNoProfileNoDisasm(TArray<const TCHAR*>& Out) const
 	{
 		for (const FString& Entry : ExtraArguments)
 		{
@@ -362,7 +341,7 @@ public:
 		}
 	}
 
-	void GetCompilerArgs(TArray<const WCHAR*>& Out) const
+	void GetCompilerArgs(TArray<const TCHAR*>& Out) const
 	{
 		GetCompilerArgsNoEntryNoProfileNoDisasm(Out);
 		if (Exports.Len() == 0)
@@ -408,6 +387,16 @@ public:
 	}
 };
 
+
+/** Returns the allocator DXC should use, or null for its own. Only Windows overrides it. */
+static IMalloc* GetDxcMalloc()
+{
+#if PLATFORM_WINDOWS
+	return UE::ShaderCompilerCommon::GetDxcMalloc();
+#else
+	return nullptr;
+#endif
+}
 
 static dxc::DxCompilerDllLoader& GetDxcDllHelper()
 {
@@ -504,7 +493,7 @@ static HRESULT DXCCompileWrapper(
 {
 	bool bExceptionError = false;
 
-	TArray<const WCHAR*> CompilerArgs;
+	TArray<const TCHAR*> CompilerArgs;
 	Arguments.GetCompilerArgs(CompilerArgs);
 
 	// Give a unique name to the d3dasm and dxil outputs (Must have same scope as CompilerArgs so the temporary strings remain valid)
@@ -515,8 +504,22 @@ static HRESULT DXCCompileWrapper(
 	CompilerArgs.Add(TEXT(" -Fo "));
 	CompilerArgs.Add(*DXILFilename);
 
+#if PLATFORM_WINDOWS
+	LPCWSTR* DxcArgs = CompilerArgs.GetData();
+#else
+	// DXC takes wchar_t strings, which are 32 bits wide here and TCHAR is not.
+	TArray<std::wstring> WideArgs;
+	TArray<LPCWSTR> WideArgPointers;
+	WideArgs.Reserve(CompilerArgs.Num()); // The pointers must not be invalidated by growing the array
+	for (const TCHAR* Arg : CompilerArgs)
+	{
+		WideArgPointers.Add(WideArgs.Emplace_GetRef(TCHAR_TO_WCHAR(Arg)).c_str());
+	}
+	LPCWSTR* DxcArgs = WideArgPointers.GetData();
+#endif
+
 	HRESULT Result = InnerDXCCompileWrapper(Compiler, TextBlob,
-		CompilerArgs.GetData(), CompilerArgs.Num(), bExceptionError, OutCompileResult);
+		DxcArgs, CompilerArgs.Num(), bExceptionError, OutCompileResult);
 
 	if (bExceptionError)
 	{
@@ -558,7 +561,7 @@ static void DisassembleAndSave(TRefCountPtr<IDxcCompiler3>& Compiler, IDxcBlob* 
 		{
 			checkf(DisasmResult->HasOutput(DXC_OUT_DISASSEMBLY), TEXT("Disasm part missing but container said it has one!"));
 			TRefCountPtr<IDxcBlobEncoding> DisasmBlob;
-			TRefCountPtr<IDxcBlobUtf16> Dummy;
+			TRefCountPtr<IDxcBlobWide> Dummy;
 			VERIFYHRESULT(DisasmResult->GetOutput(DXC_OUT_DISASSEMBLY, IID_PPV_ARGS(DisasmBlob.GetInitReference()), Dummy.GetInitReference()));
 			FString String = DxcBlobEncodingToFString(DisasmBlob);
 			FFileHelper::SaveStringToFile(String, *DisasmFilename);
@@ -572,7 +575,7 @@ static HRESULT RemoveReflectionData(dxc::DxCompilerDllLoader& DxcDllHelper, TRef
 	TRefCountPtr<IDxcContainerBuilder> Builder;
 	TRefCountPtr<IDxcBlob> StrippedDxil;
 
-	VERIFYHRESULT(DxcDllHelper.CreateInstance2(UE::ShaderCompilerCommon::GetDxcMalloc(), CLSID_DxcContainerBuilder, Builder.GetInitReference()));
+	VERIFYHRESULT(DxcDllHelper.CreateInstance2(GetDxcMalloc(), CLSID_DxcContainerBuilder, Builder.GetInitReference()));
 	VERIFYHRESULT(Builder->Load(Dxil));
 
 	HRESULT Res = Builder->RemovePart(DXC_PART_REFLECTION_DATA);
@@ -602,10 +605,10 @@ static HRESULT D3DCompileToDxil(const char* SourceText, const FDxcArguments& Arg
 	dxc::DxCompilerDllLoader& DxcDllHelper = GetDxcDllHelper();
 
 	TRefCountPtr<IDxcCompiler3> Compiler;
-	VERIFYHRESULT(DxcDllHelper.CreateInstance2(UE::ShaderCompilerCommon::GetDxcMalloc(), CLSID_DxcCompiler, Compiler.GetInitReference()));
+	VERIFYHRESULT(DxcDllHelper.CreateInstance2(GetDxcMalloc(), CLSID_DxcCompiler, Compiler.GetInitReference()));
 
 	TRefCountPtr<IDxcLibrary> Library;
-	VERIFYHRESULT(DxcDllHelper.CreateInstance2(UE::ShaderCompilerCommon::GetDxcMalloc(), CLSID_DxcLibrary, Library.GetInitReference()));
+	VERIFYHRESULT(DxcDllHelper.CreateInstance2(GetDxcMalloc(), CLSID_DxcLibrary, Library.GetInitReference()));
 
 	TRefCountPtr<IDxcBlobEncoding> TextBlob;
 	VERIFYHRESULT(Library->CreateBlobWithEncodingFromPinned((LPBYTE)SourceText, FCStringAnsi::Strlen(SourceText), CP_UTF8, TextBlob.GetInitReference()));
@@ -622,7 +625,7 @@ static HRESULT D3DCompileToDxil(const char* SourceText, const FDxcArguments& Arg
 	CompileResult->GetStatus(&CompileResultCode);
 	if (SUCCEEDED(CompileResultCode))
 	{
-		TRefCountPtr<IDxcBlobUtf16> ObjectCodeNameBlob; // Dummy name blob to silence static analysis warning
+		TRefCountPtr<IDxcBlobWide> ObjectCodeNameBlob; // Dummy name blob to silence static analysis warning
 		checkf(CompileResult->HasOutput(DXC_OUT_OBJECT), TEXT("No object code found!"));
 		VERIFYHRESULT(CompileResult->GetOutput(DXC_OUT_OBJECT, IID_PPV_ARGS(OutDxilBlob.GetInitReference()), ObjectCodeNameBlob.GetInitReference()));
 
@@ -631,7 +634,7 @@ static HRESULT D3DCompileToDxil(const char* SourceText, const FDxcArguments& Arg
 		{
 			// https://www.wihlidal.com/blog/pipeline/2018-09-16-dxil-signing-post-compile/
 			TRefCountPtr<IDxcValidator> Validator;
-			VERIFYHRESULT(DxcDllHelper.CreateInstance2(UE::ShaderCompilerCommon::GetDxcMalloc(), CLSID_DxcValidator, Validator.GetInitReference()));
+			VERIFYHRESULT(DxcDllHelper.CreateInstance2(GetDxcMalloc(), CLSID_DxcValidator, Validator.GetInitReference()));
 
 		#if 0
 			struct FDxilMinimalHeader
@@ -653,7 +656,7 @@ static HRESULT D3DCompileToDxil(const char* SourceText, const FDxcArguments& Arg
 		#endif
 		}
 
-		TRefCountPtr<IDxcBlobUtf16> ReflectionNameBlob; // Dummy name blob to silence static analysis warning
+		TRefCountPtr<IDxcBlobWide> ReflectionNameBlob; // Dummy name blob to silence static analysis warning
 		checkf(CompileResult->HasOutput(DXC_OUT_REFLECTION), TEXT("No reflection found!"));
 		VERIFYHRESULT(CompileResult->GetOutput(DXC_OUT_REFLECTION, IID_PPV_ARGS(OutReflectionBlob.GetInitReference()), ReflectionNameBlob.GetInitReference()));
 		RetrieveDebugNameAndBlob(CompileResult, OutPdbName, OutPdbBlob.GetInitReference(), OutHash);
@@ -876,7 +879,7 @@ bool CompileAndProcessD3DShaderDXC(
 
 		dxc::DxCompilerDllLoader& DxcDllHelper = GetDxcDllHelper();
 		TRefCountPtr<IDxcUtils> Utils;
-		VERIFYHRESULT(DxcDllHelper.CreateInstance2(UE::ShaderCompilerCommon::GetDxcMalloc(), CLSID_DxcUtils, Utils.GetInitReference()));
+		VERIFYHRESULT(DxcDllHelper.CreateInstance2(GetDxcMalloc(), CLSID_DxcUtils, Utils.GetInitReference()));
 		DxcBuffer ReflBuffer = { 0 };
 		ReflBuffer.Ptr = ReflectionBlob->GetBufferPointer();
 		ReflBuffer.Size = ReflectionBlob->GetBufferSize();
@@ -886,7 +889,7 @@ bool CompileAndProcessD3DShaderDXC(
 		if (Input.Target.GetFrequency() == SF_Compute && Input.Environment.CompilerFlags.Contains(CFLAG_CheckForDerivativeOps))
 		{
 			TRefCountPtr<IDxcContainerReflection> ContainerRefl;
-			VERIFYHRESULT(DxcDllHelper.CreateInstance2(UE::ShaderCompilerCommon::GetDxcMalloc(), CLSID_DxcContainerReflection, ContainerRefl.GetInitReference()));
+			VERIFYHRESULT(DxcDllHelper.CreateInstance2(GetDxcMalloc(), CLSID_DxcContainerReflection, ContainerRefl.GetInitReference()));
 			VERIFYHRESULT(ContainerRefl->Load(ShaderBlob));
 
 			uint32 PartCount = 0;
