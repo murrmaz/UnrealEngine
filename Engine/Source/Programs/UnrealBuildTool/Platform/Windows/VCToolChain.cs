@@ -12,7 +12,7 @@ using UnrealBuildBase;
 
 namespace UnrealBuildTool
 {
-	class VCToolChain : ISPCToolChain
+	partial class VCToolChain : ISPCToolChain
 	{
 		/// <summary>
 		/// The target being built
@@ -619,6 +619,7 @@ namespace UnrealBuildTool
 
 				// Resource dir is for built-in includes. We need it for vfs but also for uba include crawler to find includes to transfer
 				AddClangResourceDirArgument(compileEnvironment, arguments);
+				AddCaseInsensitiveOverlayArgument(compileEnvironment, arguments);
 
 			}
 			else if (Target.StaticAnalyzer == StaticAnalyzer.Default && !compileEnvironment.DisableStaticAnalysis)
@@ -1802,7 +1803,8 @@ namespace UnrealBuildTool
 			}
 
 			// Don't create a side-by-side manifest file for the executable.
-			if (Target.WindowsPlatform.ManifestFile == null || linkEnvironment.IsBuildingDLL)
+			// When cross compiling, the manifest is linked as a resource instead (see CreateManifestResource).
+			if (Target.WindowsPlatform.ManifestFile == null || linkEnvironment.IsBuildingDLL || MicrosoftPlatformSDK.IsCrossCompiling)
 			{
 				arguments.Add("/MANIFEST:NO");
 			}
@@ -3119,7 +3121,12 @@ namespace UnrealBuildTool
 					compileAction.PrerequisiteItems.Add(iconFile);
 
 					// Setup the compile environment, setting the icon to use via a macro. This is used in Default.rc2.
-					AddDefinition(arguments, $"BUILD_ICON_FILE_NAME=\"\\\"{NormalizeCommandLinePath(iconFile, rootPaths).Replace("/", "\\\\", StringComparison.Ordinal)}\\\"\"");
+					string iconPath = NormalizeCommandLinePath(iconFile, rootPaths);
+					if (!MicrosoftPlatformSDK.IsCrossCompiling)
+					{
+						iconPath = iconPath.Replace("/", "\\\\", StringComparison.Ordinal);
+					}
+					AddDefinition(arguments, $"BUILD_ICON_FILE_NAME=\"\\\"{iconPath}\\\"\"");
 				}
 
 				// Apply the target settings for the resources
@@ -3153,7 +3160,14 @@ namespace UnrealBuildTool
 				result.ObjectFiles.Add(compiledResourceFile);
 
 				// Add the RC file as a prerequisite of the action.
-				arguments.Add($"\"{NormalizeCommandLinePath(rcFile, rootPaths)}\"");
+				if (MicrosoftPlatformSDK.IsCrossCompiling)
+				{
+					arguments = GetCrossCompileResourceArguments(compileEnvironment, rcFile, compiledResourceFile, outputDir, arguments, compileAction, graph);
+				}
+				else
+				{
+					arguments.Add($"\"{NormalizeCommandLinePath(rcFile, rootPaths)}\"");
+				}
 
 				// Create a response file for the resource compilier for informational purposes as it cannot be used
 				FileItem responseFile = FileItem.GetItemByFileReference(GetResponseFileName(compiledResourceFile));
@@ -3617,7 +3631,16 @@ namespace UnrealBuildTool
 
 				if (Target.WindowsPlatform.ManifestFile != null && !linkEnvironment.IsBuildingDLL)
 				{
-					prerequisiteItems.Add(FileItem.GetItemByPath(Target.WindowsPlatform.ManifestFile));
+					if (MicrosoftPlatformSDK.IsCrossCompiling)
+					{
+						FileItem manifestResource = CreateManifestResource(linkEnvironment, FileItem.GetItemByPath(Target.WindowsPlatform.ManifestFile), outputFile, graph);
+						prerequisiteItems.Add(manifestResource);
+						inputFileNames.Add($"\"{NormalizeCommandLinePath(manifestResource, rootPaths)}\"");
+					}
+					else
+					{
+						prerequisiteItems.Add(FileItem.GetItemByPath(Target.WindowsPlatform.ManifestFile));
+					}
 				}
 			}
 
@@ -3723,6 +3746,11 @@ namespace UnrealBuildTool
 
 			// Create an action that invokes the linker.
 			Action linkAction = graph.CreateAction(ActionType.Link);
+
+			if (EnvVars.CaseInsensitiveOverlayFile != null && !linkEnvironment.IsBuildingLibrary && !buildImportLibraryOnly)
+			{
+				arguments.Add($"/vfsoverlay:\"{NormalizeCommandLinePath(EnvVars.CaseInsensitiveOverlayFile, rootPaths)}\"");
+			}
 
 			// Create a response file for the linker, unless we're generating IntelliSense data
 			FileReference responseFileName = GetResponseFileName(linkEnvironment, outputFile);

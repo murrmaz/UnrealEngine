@@ -710,6 +710,12 @@ namespace UnrealBuildTool
 				}
 			}
 
+			string? help = sdk.GetMissingSDKHelp();
+			if (help != null)
+			{
+				message.AppendLine(help);
+			}
+
 			return message.ToString().TrimEnd();
 		}
 

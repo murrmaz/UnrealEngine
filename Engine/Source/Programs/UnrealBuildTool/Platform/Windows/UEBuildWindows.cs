@@ -1208,7 +1208,6 @@ namespace UnrealBuildTool
 		/// </summary>
 		/// <param name="target">Stanard target object</param>
 		/// <returns></returns>
-		[SupportedOSPlatform("windows")]
 		protected virtual VCEnvironment CreateVCEnvironment(TargetRules target)
 		{
 			return VCEnvironment.Create(target.WindowsPlatform.Compiler, target.WindowsPlatform.ToolChain, Platform, target.WindowsPlatform.Architecture, target.WindowsPlatform.CompilerVersion, target.WindowsPlatform.ToolchainVersion, target.WindowsPlatform.WindowsSdkVersion, null, target.WindowsPlatform.bUseCPPWinRT, target.WindowsPlatform.bAllowRadLinker, target.WindowsPlatform.bAllowRadObj, Logger);
@@ -1284,6 +1283,12 @@ namespace UnrealBuildTool
 
 				// The race detector needs ISO semantics, otherwise /volatile:ms hides races that are real on every other platform.
 				target.WindowsPlatform.bStrictVolatileConformance = true;
+			}
+
+			// MSVC does not run on a cross compiling host, so use the in-tree Clang unless another one was requested
+			if (MicrosoftPlatformSDK.IsCrossCompiling && (target.WindowsPlatform.Compiler == WindowsCompiler.Default || target.WindowsPlatform.Compiler.IsMSVC()))
+			{
+				target.WindowsPlatform.Compiler = WindowsCompiler.EpicClang;
 			}
 
 			// Set the compiler version if necessary
@@ -1442,9 +1447,12 @@ namespace UnrealBuildTool
 				target.WindowsPlatform.bAllowRadLinker = true;
 			}
 
-			target.bCompileISPC = true;
+			// The ISPC compiler for Linux is built without support for Windows targets
+			target.bCompileISPC = !MicrosoftPlatformSDK.IsCrossCompiling;
 
-			if (OperatingSystem.IsWindows())
+			// Without a Windows SDK a cross compiling host can still generate project files, so leave the environment unset as on other hosts
+			bool crossCompiling = MicrosoftPlatformSDK.IsCrossCompiling && TryGetWindowsSdkDir(target.WindowsPlatform.WindowsSdkVersion, Logger, out _, out _);
+			if (OperatingSystem.IsWindows() || crossCompiling)
 			{
 				// CompilerVersion is replaced with the concrete value below, so record whether a version was requested
 				string? requestedCompilerVersion = target.WindowsPlatform.CompilerVersion;
@@ -1691,7 +1699,7 @@ namespace UnrealBuildTool
 
 			// Check if any valid compilers are installed so a warning can be shown if none are available
 			bool compilerAvailable = MicrosoftPlatformSDK.HasValidCompiler(WindowsCompiler.VisualStudio, architecture, NullLogger.Instance);
-			if (!compilerAvailable && !skipWarning && !MicrosoftPlatformSDK.IgnoreToolchainErrors)
+			if (!compilerAvailable && !skipWarning && !MicrosoftPlatformSDK.IgnoreToolchainErrors && !MicrosoftPlatformSDK.IsCrossCompiling)
 			{
 				UEBuildPlatformSDK? sdk = GetSDK(UnrealTargetPlatform.Win64);
 				VersionNumber? minimumMsvcVersion = sdk?.GetVersionNumberFromConfig("MinimumVisualCppVersion");
@@ -1789,7 +1797,6 @@ namespace UnrealBuildTool
 			return arch.ToString();
 		}
 
-		[SupportedOSPlatform("windows")]
 		public static bool TryGetWindowsSdkDir(string? desiredVersion, ILogger logger, [NotNullWhen(true)] out VersionNumber? outSdkVersion, [NotNullWhen(true)] out DirectoryReference? outSdkDir)
 		{
 			return MicrosoftPlatformSDK.TryGetWindowsSdkDir(desiredVersion, logger, out outSdkVersion, out outSdkDir);

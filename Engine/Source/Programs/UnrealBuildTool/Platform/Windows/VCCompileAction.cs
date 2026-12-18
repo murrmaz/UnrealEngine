@@ -331,7 +331,9 @@ namespace UnrealBuildTool
 		FileReference IExternalAction.CommandPath => CompilerExe.Location;
 
 		/// <inheritdoc/>
-		string IExternalAction.CommandArguments => GetClArguments();
+		string IExternalAction.CommandArguments => MicrosoftPlatformSDK.IsCrossCompiling && CompilerType.IsClang()
+			? $"--driver-mode=cl {GetClArguments()}" // Outside the response file, because the driver mode decides how the response file is parsed
+			: GetClArguments();
 
 		/// <inheritdoc/>
 		ImmutableArray<string> IExternalAction.ResponseFileContents => GetResponseFileContents();

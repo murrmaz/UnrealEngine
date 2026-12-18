@@ -2018,6 +2018,15 @@ namespace EpicGames.Core
 			return null;
 		}
 
+		/// <summary>
+		/// Allows the platform to explain how to install a missing SDK on this host
+		/// </summary>
+		/// <returns>Instructions to show after the list of missing SDKs, null if there are none</returns>
+		public virtual string? GetMissingSDKHelp()
+		{
+			return null;
+		}
+
 		#endregion
 
 		#region public AutoSDKs Utility

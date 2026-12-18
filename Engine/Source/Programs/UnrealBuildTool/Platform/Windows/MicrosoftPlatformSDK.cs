@@ -23,10 +23,9 @@ namespace UnrealBuildTool
 		{
 		}
 
-		[SupportedOSPlatform("windows")]
 		protected override string? GetInstalledSDKVersion()
 		{
-			if (!OperatingSystem.IsWindows())
+			if (!OperatingSystem.IsWindows() && !IsCrossCompiling)
 			{
 				return null;
 			}
@@ -117,7 +116,6 @@ namespace UnrealBuildTool
 		/// </summary>
 		/// <param name="logger">Logger for output</param>
 		/// <returns>Map of version number to Windows SDK directories</returns>
-		[SupportedOSPlatform("windows")]
 		public static IReadOnlyDictionary<VersionNumber, DirectoryReference> FindWindowsSdkDirs(ILogger logger)
 		{
 			// Update the cache of install directories, if it's not set
@@ -132,7 +130,6 @@ namespace UnrealBuildTool
 		/// List all the installed Windows SDK versions
 		/// </summary>
 		/// <param name="logger">Logger for output</param>
-		[SupportedOSPlatform("windows")]
 		public static void DumpWindowsSdkDirs(ILogger logger)
 		{
 			IOrderedEnumerable<KeyValuePair<VersionNumber, DirectoryReference>> sortedSdkDirs = FindWindowsSdkDirs(logger).OrderByDescending(x => x.Key);
@@ -156,7 +153,6 @@ namespace UnrealBuildTool
 		/// </summary>
 		/// <param name="logger">Logger for output</param>
 		/// <returns>Map of version number to universal CRT directories</returns>
-		[SupportedOSPlatform("windows")]
 		public static IReadOnlyDictionary<VersionNumber, DirectoryReference> FindUniversalCrtDirs(ILogger logger)
 		{
 			if (s_cachedUniversalCrtDirs == null)
@@ -176,7 +172,6 @@ namespace UnrealBuildTool
 		/// <param name="minVersion">Optional minimum required version. Ignored if DesiredVesrion is specified</param>
 		/// <param name="maxVersion">Optional maximum required version. Ignored if DesiredVesrion is specified</param>
 		/// <returns>True if the toolchain directory was found correctly</returns>
-		[SupportedOSPlatform("windows")]
 		public static bool TryGetWindowsSdkDir(string? desiredVersion, ILogger logger, [NotNullWhen(true)] out VersionNumber? outSdkVersion, [NotNullWhen(true)] out DirectoryReference? outSdkDir, VersionNumber? minVersion = null, VersionNumber? maxVersion = null)
 		{
 			// Get a map of Windows SDK versions to their root directories
@@ -239,7 +234,6 @@ namespace UnrealBuildTool
 		/// <summary>
 		/// Updates the CachedWindowsSdkDirs and CachedUniversalCrtDirs variables
 		/// </summary>
-		[SupportedOSPlatform("windows")]
 		private static void UpdateCachedWindowsSdks(ILogger logger)
 		{
 			Dictionary<VersionNumber, DirectoryReference> windowsSdkDirs = [];
@@ -247,7 +241,7 @@ namespace UnrealBuildTool
 
 			// Enumerate the Windows 8.1 SDK, if present
 			DirectoryReference? installDir_8_1;
-			if (TryReadInstallDirRegistryKey32("Microsoft\\Microsoft SDKs\\Windows\\v8.1", "InstallationFolder", out installDir_8_1))
+			if (OperatingSystem.IsWindows() && TryReadInstallDirRegistryKey32("Microsoft\\Microsoft SDKs\\Windows\\v8.1", "InstallationFolder", out installDir_8_1))
 			{
 				if (FileReference.Exists(FileReference.Combine(installDir_8_1, "Include", "um", "windows.h")))
 				{
@@ -272,7 +266,7 @@ namespace UnrealBuildTool
 						VersionNumber? includeVersion;
 						if (VersionNumber.TryParse(includeDir.GetDirectoryName(), out includeVersion))
 						{
-							if (FileReference.Exists(FileReference.Combine(includeDir, "um", "windows.h")))
+							if (FileReference.Exists(FileReference.Combine(includeDir, "um", "windows.h")) || FileReference.Exists(FileReference.Combine(includeDir, "um", "Windows.h")))
 							{
 								logger.LogDebug("Found Windows 10 SDK version {IncludeVersion} at {InstallDir_10}", includeVersion, installDir_10);
 								windowsSdkDirs[includeVersion] = installDir_10;
@@ -296,23 +290,22 @@ namespace UnrealBuildTool
 		/// </summary>
 		/// <param name="rootDirs">Receives all the Windows 10 sdk root directories</param>
 		/// <param name="logger">Logger for output</param>
-		[SupportedOSPlatform("windows")]
 		public static void EnumerateSdkRootDirs(List<DirectoryReference> rootDirs, ILogger logger)
 		{
 			DirectoryReference? rootDir;
-			if (TryReadInstallDirRegistryKey32("Microsoft\\Windows Kits\\Installed Roots", "KitsRoot10", out rootDir))
+			if (OperatingSystem.IsWindows() && TryReadInstallDirRegistryKey32("Microsoft\\Windows Kits\\Installed Roots", "KitsRoot10", out rootDir))
 			{
 				logger.LogDebug("Found Windows 10 SDK root at {RootDir} (1)", rootDir);
 				rootDirs.Add(rootDir);
 			}
-			if (TryReadInstallDirRegistryKey32("Microsoft\\Microsoft SDKs\\Windows\\v10.0", "InstallationFolder", out rootDir))
+			if (OperatingSystem.IsWindows() && TryReadInstallDirRegistryKey32("Microsoft\\Microsoft SDKs\\Windows\\v10.0", "InstallationFolder", out rootDir))
 			{
 				logger.LogDebug("Found Windows 10 SDK root at {RootDir} (2)", rootDir);
 				rootDirs.Add(rootDir);
 			}
 
 			DirectoryReference? hostAutoSdkDir;
-			if (TryGetHostPlatformAutoSDKDir(out hostAutoSdkDir))
+			if (TryGetHostSdkDir(out hostAutoSdkDir))
 			{
 				DirectoryReference windowsKitsDirAutoSdk = DirectoryReference.Combine(hostAutoSdkDir, "Win64", "Windows Kits");
 				if (DirectoryReference.Exists(windowsKitsDirAutoSdk))
@@ -733,13 +726,21 @@ namespace UnrealBuildTool
 			return s_cachedToolChainInstallations.GetOrAdd(compiler, _ =>
 			{
 				List<ToolChainInstallation>? toolChains = [];
-				if (BuildHostPlatform.Current.Platform == UnrealTargetPlatform.Win64)
+				if (IsCrossCompiling && compiler.IsIntel())
+				{
+					// The Intel compiler is only found through a Windows installation
+					return toolChains;
+				}
+				if (BuildHostPlatform.Current.Platform == UnrealTargetPlatform.Win64 || IsCrossCompiling)
 				{
 					if (compiler == WindowsCompiler.Clang)
 					{
 						// Check for a manual installation to the default directory
-						DirectoryReference manualInstallDir = DirectoryReference.Combine(DirectoryReference.GetSpecialFolder(Environment.SpecialFolder.ProgramFiles)!, "LLVM");
-						AddClangToolChain(compiler, manualInstallDir, toolChains, isAutoSdk: false, logger);
+						if (OperatingSystem.IsWindows())
+						{
+							DirectoryReference manualInstallDir = DirectoryReference.Combine(DirectoryReference.GetSpecialFolder(Environment.SpecialFolder.ProgramFiles)!, "LLVM");
+							AddClangToolChain(compiler, manualInstallDir, toolChains, isAutoSdk: false, logger);
+						}
 
 						// Check for a manual installation to a custom directory
 						string? llvmPath = Environment.GetEnvironmentVariable("LLVM_PATH");
@@ -774,10 +775,13 @@ namespace UnrealBuildTool
 					else if (compiler == WindowsCompiler.EpicClang)
 					{
 						// the EpicClang compiler (which hosts AutoRTFM) is in-tree
-						DirectoryReference epicClangBaseDir = DirectoryReference.Combine(Unreal.EngineDirectory, "Binaries", "Win64", "EpicClang");
-						foreach (DirectoryReference epicClangDir in DirectoryReference.EnumerateDirectories(epicClangBaseDir))
+						DirectoryReference epicClangBaseDir = DirectoryReference.Combine(Unreal.EngineDirectory, "Binaries", BuildHostPlatform.Current.Platform.ToString(), "EpicClang");
+						if (!IsCrossCompiling || DirectoryReference.Exists(epicClangBaseDir))
 						{
-							AddClangToolChain(compiler, epicClangDir, toolChains, isAutoSdk: false, logger);
+							foreach (DirectoryReference epicClangDir in DirectoryReference.EnumerateDirectories(epicClangBaseDir))
+							{
+								AddClangToolChain(compiler, epicClangDir, toolChains, isAutoSdk: false, logger);
+							}
 						}
 
 						// Check for AutoSDK paths
@@ -839,7 +843,7 @@ namespace UnrealBuildTool
 
 						// Enumerate all the AutoSDK toolchains
 						DirectoryReference? platformDir;
-						if (UEBuildPlatformSDK.TryGetHostPlatformAutoSDKDir(out platformDir))
+						if (TryGetHostSdkDir(out platformDir))
 						{
 							string vsDir = String.Empty;
 							switch (compiler)
@@ -858,6 +862,12 @@ namespace UnrealBuildTool
 
 								DirectoryReference experimentalBaseDir = DirectoryReference.Combine(platformDir, "Win64", $"{vsDir}-Experimental");
 								FindVisualStudioToolChains(experimentalBaseDir, null, WindowsCompilerChannel.Experimental, toolChains, isAutoSdk: true, logger);
+
+								if (IsCrossCompiling && compiler == WindowsCompiler.VisualStudio2026)
+								{
+									// The layout of a Visual Studio installation, which xwin also writes
+									FindVisualStudioToolChains(DirectoryReference.Combine(platformDir, "Win64", "VC", "Tools", "MSVC"), null, WindowsCompilerChannel.Latest, toolChains, isAutoSdk: true, logger);
+								}
 							}
 						}
 
@@ -1134,7 +1144,7 @@ namespace UnrealBuildTool
 		static void AddVisualCppToolChain(VersionNumber version, UnrealArch hostArchitecture, WindowsCompilerChannel releaseChannel, DirectoryReference toolChainDir, DirectoryReference? redistDir, List<ToolChainInstallation> toolChains, bool isAutoSdk, ILogger logger)
 		{
 			VersionNumber? family;
-			if (!VersionNumber.TryParse(toolChainDir.GetDirectoryName(), out family))
+			if (IsCrossCompiling || !VersionNumber.TryParse(toolChainDir.GetDirectoryName(), out family))
 			{
 				family = version;
 			}
@@ -1170,6 +1180,23 @@ namespace UnrealBuildTool
 		}
 
 		/// <summary>
+		/// Gets the version of a Clang compiler
+		/// </summary>
+		/// <param name="compilerFile">The compiler executable</param>
+		/// <returns>Version of the compiler, or 0.0.0 if it could not be determined</returns>
+		static VersionNumber GetClangVersion(FileReference compilerFile)
+		{
+			if (IsCrossCompiling)
+			{
+				// Only Windows executables have a version resource
+				return GetCrossCompileClangVersion(compilerFile);
+			}
+
+			FileVersionInfo versionInfo = FileVersionInfo.GetVersionInfo(compilerFile.FullName);
+			return new(versionInfo.FileMajorPart, versionInfo.FileMinorPart, versionInfo.FileBuildPart);
+		}
+
+		/// <summary>
 		/// Add a Clang toolchain
 		/// </summary>
 		/// <param name="toolChainDir"></param>
@@ -1181,9 +1208,8 @@ namespace UnrealBuildTool
 		{
 			if (FileReference.Exists(compilerFile))
 			{
-				FileVersionInfo versionInfo = FileVersionInfo.GetVersionInfo(compilerFile.FullName);
-				VersionNumber version = new(versionInfo.FileMajorPart, versionInfo.FileMinorPart, versionInfo.FileBuildPart);
-				VersionNumber family = new(versionInfo.FileMajorPart);
+				VersionNumber version = GetClangVersion(compilerFile);
+				VersionNumber family = new(version.GetComponent(0));
 
 				int rank = s_preferredClangVersions.TakeWhile(x => !x.Contains(version)).Count();
 
@@ -1234,8 +1260,21 @@ namespace UnrealBuildTool
 			if (compiler == WindowsCompiler.EpicClang)
 			{
 				// EpicClang lays its host binaries out under <version>/bin/<hostArch>.
-				AddClangToolChain(toolChainDir, FileReference.Combine(toolChainDir, "bin", "x64", "EpicClang-cl.exe"), toolChains, isAutoSdk, logger);
-				AddClangToolChain(toolChainDir, FileReference.Combine(toolChainDir, "bin", "arm64", "EpicClang-cl.exe"), toolChains, isAutoSdk, logger);
+				string compilerName = VCEnvironment.GetClangCompilerFileName(compiler);
+				if (IsCrossCompiling)
+				{
+					// The version comes from running the compiler, so only add the one this host can run
+					AddClangToolChain(toolChainDir, FileReference.Combine(toolChainDir, "bin", MSVCHostUnrealArch.bIsX64 ? "x64" : "arm64", compilerName), toolChains, isAutoSdk, logger);
+					return;
+				}
+				AddClangToolChain(toolChainDir, FileReference.Combine(toolChainDir, "bin", "x64", compilerName), toolChains, isAutoSdk, logger);
+				AddClangToolChain(toolChainDir, FileReference.Combine(toolChainDir, "bin", "arm64", compilerName), toolChains, isAutoSdk, logger);
+				return;
+			}
+
+			if (IsCrossCompiling)
+			{
+				AddClangToolChain(toolChainDir, FileReference.Combine(toolChainDir, "bin", VCEnvironment.GetClangCompilerFileName(compiler)), toolChains, isAutoSdk, logger);
 				return;
 			}
 
@@ -1361,6 +1400,11 @@ namespace UnrealBuildTool
 		/// <returns></returns>
 		static bool IsExecutableMachineType(FileReference file, ushort machineType)
 		{
+			if (IsCrossCompiling)
+			{
+				return IsElfExecutableMachineType(file, machineType);
+			}
+
 			using (FileStream stream = new(file.FullName, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete))
 			{
 				byte[] header = new byte[64];
@@ -1424,6 +1468,11 @@ namespace UnrealBuildTool
 		/// <returns>True if the path is a valid version</returns>
 		static bool IsValidToolChainDirMSVC(DirectoryReference toolChainDir, UnrealArch hostArchitecture, [NotNullWhen(true)] out VersionNumber? version)
 		{
+			if (IsCrossCompiling)
+			{
+				return IsValidCrossCompileToolChainDirMSVC(toolChainDir, hostArchitecture, out version);
+			}
+
 			FileReference compilerExe = FileReference.Combine(toolChainDir, "bin", UnrealArchToMSVCHostDirectoryName(hostArchitecture), "x64", "cl.exe");
 			if (!FileReference.Exists(compilerExe))
 			{
@@ -1454,6 +1503,10 @@ namespace UnrealBuildTool
 		/// <returns>True if the given directory contains a 64-bit toolchain</returns>
 		static bool HasX64ToolChain(DirectoryReference toolChainDir, UnrealArch hostArchitecture)
 		{
+			if (IsCrossCompiling)
+			{
+				return HasCrossCompileToolChainLibraries(toolChainDir, UnrealArch.X64);
+			}
 			return FileReference.Exists(FileReference.Combine(toolChainDir, "bin", UnrealArchToMSVCHostDirectoryName(hostArchitecture), "x64", "cl.exe"));
 		}
 
@@ -1465,6 +1518,10 @@ namespace UnrealBuildTool
 		/// <returns>True if the given directory contains the arm64 toolchain</returns>
 		static bool HasArm64ToolChain(DirectoryReference toolChainDir, UnrealArch hostArchitecture)
 		{
+			if (IsCrossCompiling)
+			{
+				return HasCrossCompileToolChainLibraries(toolChainDir, UnrealArch.Arm64);
+			}
 			return FileReference.Exists(FileReference.Combine(toolChainDir, "bin", UnrealArchToMSVCHostDirectoryName(hostArchitecture), "arm64", "cl.exe"));
 		}
 
