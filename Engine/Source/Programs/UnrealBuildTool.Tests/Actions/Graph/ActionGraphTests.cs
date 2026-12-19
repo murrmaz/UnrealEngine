@@ -31,6 +31,11 @@ public class ActionGraphTests
 	private const string DebugInfoName = "Lib.debug";
 
 	/// <summary>
+	/// Module manifest that lists the library.
+	/// </summary>
+	private const string ManifestName = "Editor.modules";
+
+	/// <summary>
 	/// Object file that the executable is linked from.
 	/// </summary>
 	private const string ExecutableObjectName = "Main.o";
@@ -54,12 +59,12 @@ public class ActionGraphTests
 	[DataRow(".so")]
 	public void NewerLibraryObjectOutdatesLibraryLinkAndDebugInfo(string libraryExtension)
 	{
-		List<string> expected = [LibraryName + libraryExtension, DebugInfoName];
+		List<string> expected = [LibraryName + libraryExtension, DebugInfoName, ManifestName];
 		CollectionAssert.AreEquivalent(expected, GetOutdatedProducedFileNames(libraryExtension, LibraryObjectName));
 	}
 
 	/// <summary>
-	/// A library that is newer than its debug info outdates the debug info, but not the executable link against the library.
+	/// A library that is newer than its debug info outdates the debug info and the module manifest, but not the executable link against the library.
 	/// </summary>
 	/// <param name="libraryExtension">Extension of the library file</param>
 	[TestMethod]
@@ -67,12 +72,12 @@ public class ActionGraphTests
 	[DataRow(".so")]
 	public void NewerLibraryOutdatesDebugInfo(string libraryExtension)
 	{
-		List<string> expected = [DebugInfoName];
+		List<string> expected = [DebugInfoName, ManifestName];
 		CollectionAssert.AreEquivalent(expected, GetOutdatedProducedFileNames(libraryExtension, LibraryName + libraryExtension));
 	}
 
 	/// <summary>
-	/// Links a library that produces an import library, generates debug info from it and links an executable against it, makes one file newer than the others and runs the outdated check with outdated import libraries ignored.
+	/// Links a library that produces an import library, generates debug info and a module manifest from it and links an executable against it, makes one file newer than the others and runs the outdated check with outdated import libraries ignored.
 	/// </summary>
 	/// <param name="libraryExtension">Extension of the library file</param>
 	/// <param name="newerFileName">Name of the file to make newer than the others</param>
@@ -86,7 +91,7 @@ public class ActionGraphTests
 			string libraryFileName = LibraryName + libraryExtension;
 
 			// Written in build order, so that each produced file is not older than the files it is made from
-			string[] fileNames = [LibraryObjectName, libraryFileName, DebugInfoName, ExecutableObjectName, ExecutableName];
+			string[] fileNames = [LibraryObjectName, libraryFileName, DebugInfoName, ManifestName, ExecutableObjectName, ExecutableName];
 			foreach (string fileName in fileNames)
 			{
 				FileReference.WriteAllText(FileReference.Combine(root, fileName), fileName);
@@ -97,9 +102,10 @@ public class ActionGraphTests
 			libraryLink.ProducesImportLibrary = true;
 			LinkedAction linkedLibraryLink = new(libraryLink, null) { PrerequisiteActions = [] };
 			LinkedAction linkedDebugInfo = new(CreateAction(ActionType.GenerateDebugInfo, root, [libraryFileName], DebugInfoName), null) { PrerequisiteActions = [linkedLibraryLink] };
+			LinkedAction linkedMetadata = new(CreateAction(ActionType.WriteMetadata, root, [libraryFileName], ManifestName), null) { PrerequisiteActions = [linkedLibraryLink] };
 			LinkedAction linkedExecutableLink = new(CreateAction(ActionType.Link, root, [ExecutableObjectName, libraryFileName], ExecutableName), null) { PrerequisiteActions = [linkedLibraryLink] };
 
-			List<LinkedAction> outdatedActions = ActionGraph.GetActionsToExecute([linkedLibraryLink, linkedDebugInfo, linkedExecutableLink], new CppDependencyCache(), new ActionHistory(), ignoreOutdatedImportLibraries: true, NullLogger.Instance);
+			List<LinkedAction> outdatedActions = ActionGraph.GetActionsToExecute([linkedLibraryLink, linkedDebugInfo, linkedMetadata, linkedExecutableLink], new CppDependencyCache(), new ActionHistory(), ignoreOutdatedImportLibraries: true, NullLogger.Instance);
 			return [.. outdatedActions.SelectMany(x => x.ProducedItems).Select(x => x.Location.GetFileName())];
 		}
 		finally

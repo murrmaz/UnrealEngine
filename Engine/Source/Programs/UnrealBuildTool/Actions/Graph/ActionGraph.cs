@@ -918,8 +918,9 @@ namespace UnrealBuildTool
 		/// <returns>True if the only dependency between two actions is for an import library</returns>
 		static bool IsImportLibraryDependency(LinkedAction rootAction, LinkedAction prerequisiteAction)
 		{
-			// Debug info is generated from the binary itself, which can also be its import library (.so, .dylib)
-			if (rootAction.ActionType == ActionType.GenerateDebugInfo)
+			// Debug info is generated from the binary itself, which can also be its import library (.so, .dylib).
+			// So is metadata: the module manifests must list every binary, or the engine cannot find a new module.
+			if (rootAction.ActionType is ActionType.GenerateDebugInfo or ActionType.WriteMetadata)
 			{
 				return false;
 			}
@@ -942,8 +943,9 @@ namespace UnrealBuildTool
 		/// <returns>True if the only dependency between two actions is for an import library</returns>
 		static bool IsImportLibraryDependency(LinkedAction rootAction, FileItem prerequisiteItem)
 		{
-			// Debug info is generated from the binary itself, which can also be its import library (.so, .dylib)
-			if (rootAction.ActionType == ActionType.GenerateDebugInfo)
+			// Debug info is generated from the binary itself, which can also be its import library (.so, .dylib).
+			// So is metadata: the module manifests must list every binary, or the engine cannot find a new module.
+			if (rootAction.ActionType is ActionType.GenerateDebugInfo or ActionType.WriteMetadata)
 			{
 				return false;
 			}
