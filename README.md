@@ -38,6 +38,8 @@
 > Engine/Build/BatchFiles/RunUAT.sh BuildCookRun -project=/path/to/MyGame.uproject -platform=Win64 -clientconfig=Development -cook -stage -pak -prereqs -archive -archivedirectory=/path/to/output
 > ```
 > Players start `MyGame.exe` in the top folder of the package. It offers to install the Visual C++ runtime if the PC doesn't have it.
+>
+> To give the game and its launcher your own icon, save it as `Build/Windows/Application.ico` in your project. Otherwise they use the default Unreal icon.
 
 Unreal Engine
 =============
