@@ -1,3 +1,44 @@
+> [!NOTE]
+> **This is an unofficial fork of Unreal Engine 6 that builds Windows games on Linux.** It isn't affiliated with or supported by Epic Games. It follows Epic's `ue6-main`, and Epic's own README starts below this section.
+>
+> Build, cook and package a Windows game from a Linux PC, without a Windows machine, a virtual machine or Wine.
+>
+> **Limits**
+> - Linux x64 hosts only. Building on Windows or Mac with this fork is untested.
+> - Windows x64 games only, not the Windows editor. Test your game on a real Windows PC before you release it.
+> - DirectX 12 with Shader Model 6 only. Shader Model 5 needs a compiler that only runs on Windows.
+> - The packaged game has no launcher `.exe` in its top folder. Start the one in `<Game>/Binaries/Win64`.
+> - ISPC is off for Windows builds, so some CPU-heavy code, such as physics, uses slower C++ versions.
+>
+> **Setup**
+> 1. Follow Epic's [Linux steps](#linux) to clone this repository, run `Setup.sh` and build the editor. Use the `linux-win64` branch.
+> 2. Install LLVM from your distribution (`sudo apt install llvm` on Debian and Ubuntu), then run:
+>    ```
+>    ./SetupWin64.sh
+>    ```
+>    It adds LLVM's resource compiler to the engine's toolchain. Then it asks you to accept Microsoft's license terms and downloads the Windows SDK and MSVC files with [xwin](https://github.com/Jake-Shadle/xwin). Those are Microsoft's files, and they aren't part of this repository.
+> 3. Check that it works by building a small Windows program:
+>    ```
+>    Engine/Build/BatchFiles/Linux/Build.sh BlankProgram Win64 Development
+>    ```
+>
+> **Package a C++ game**
+>
+> In your project's `Config/DefaultEngine.ini`, choose DirectX 12 and Shader Model 6:
+> ```ini
+> [/Script/WindowsTargetPlatform.WindowsTargetSettings]
+> DefaultGraphicsRHI=DefaultGraphicsRHI_DX12
+> -D3D12TargetedShaderFormats=PCD3D_SM5
+> +D3D12TargetedShaderFormats=PCD3D_SM6
+> -D3D11TargetedShaderFormats=PCD3D_SM5
+> ```
+> Then build the editor and the game, and package them:
+> ```
+> Engine/Build/BatchFiles/Linux/Build.sh MyGameEditor Linux Development -Project=/path/to/MyGame.uproject
+> Engine/Build/BatchFiles/Linux/Build.sh MyGame Win64 Development -Project=/path/to/MyGame.uproject
+> Engine/Build/BatchFiles/RunUAT.sh BuildCookRun -project=/path/to/MyGame.uproject -platform=Win64 -clientconfig=Development -cook -stage -pak -archive -archivedirectory=/path/to/output
+> ```
+
 Unreal Engine
 =============
 
