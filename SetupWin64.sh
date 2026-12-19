@@ -36,7 +36,21 @@ done
 
 rm -rf "$WORK_DIR"
 mkdir -p "$WORK_DIR"
-trap 'rm -rf "$WORK_DIR"' EXIT
+
+# However the script ends, stop a download that is still running and delete the temporary files
+XWIN_PID=
+cleanup() {
+	if [ -n "$XWIN_PID" ]; then
+		kill "$XWIN_PID" 2> /dev/null || true
+		wait "$XWIN_PID" 2> /dev/null || true
+	fi
+	rm -rf "$WORK_DIR"
+}
+stopped() { trap '' INT TERM HUP; printf '\nStopped. Run this script again to finish the setup.\n' >&2; exit "$1"; }
+trap cleanup EXIT
+trap 'stopped 129' HUP
+trap 'stopped 130' INT
+trap 'stopped 143' TERM
 
 # --- llvm-rc ---
 
@@ -91,10 +105,13 @@ else
 	fi
 
 	echo "Downloading Windows SDK $SDK_VERSION and MSVC $MSVC_VERSION from Microsoft (about 300 MB, 800 MB installed)..."
+	# In the background, because bash only handles a signal during "wait", not while a command runs in the foreground. xwin still needs the terminal, to ask about the license.
 	"$XWIN" ${XWIN_ARGS[@]+"${XWIN_ARGS[@]}"} --cache-dir "$WORK_DIR/cache" --manifest-version 18 --crt-version "$MSVC_VERSION" --sdk-version "$SDK_VERSION" \
 		--include-atl --include-debug-runtime \
-		splat --use-winsysroot-style --preserve-ms-arch-notation --include-debug-libs --disable-symlinks --output "$WORK_DIR/sdk" \
-		|| fail "xwin didn't finish, so the Windows SDK was not installed."
+		splat --use-winsysroot-style --preserve-ms-arch-notation --include-debug-libs --disable-symlinks --output "$WORK_DIR/sdk" <&0 &
+	XWIN_PID=$!
+	wait "$XWIN_PID" || { XWIN_PID=; fail "xwin didn't finish, so the Windows SDK was not installed."; }
+	XWIN_PID=
 
 	mkdir -p "$SDK_DIR"
 	cp -a "$WORK_DIR/sdk/." "$SDK_DIR/"
