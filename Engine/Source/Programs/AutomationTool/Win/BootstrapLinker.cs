@@ -42,7 +42,10 @@ static class BootstrapLinker
 		// UnrealBuildTool writes the executable to the project's directory, or to the engine's if the project is part of the engine
 		FileReference[] BuiltFiles = [.. new[] { ProjectFile.Directory, Unreal.EngineDirectory }
 			.Select(x => FileReference.Combine(x, "Binaries", "Win64", $"{TargetName}-Win64-Shipping.exe"))];
-		FileReference.Delete(BuiltFiles[0]);
+		if (FileReference.Exists(BuiltFiles[0])) // the directory does not exist either in a project without code
+		{
+			FileReference.Delete(BuiltFiles[0]);
+		}
 		RunUBT(CmdEnv, UnrealBuild.UnrealBuildToolDll, ProjectFile, TargetName, UnrealTargetPlatform.Win64, UnrealTargetConfiguration.Shipping,
 			$"-LinkerArguments=../Intermediate/{TargetName}/{ResourceName}.res");
 		FileReference BuiltFile = BuiltFiles.FirstOrDefault(FileReference.Exists)
