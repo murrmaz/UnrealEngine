@@ -10,7 +10,7 @@
 > - ISPC is off for Windows builds, so some CPU-heavy code, such as physics, uses slower C++ versions.
 >
 > **Setup**
-> 1. Follow Epic's [Linux steps](#linux) to clone this repository, run `Setup.sh` and build the editor. Use the `linux-win64` branch.
+> 1. Follow Epic's [Linux steps](#linux) to clone this repository, run `Setup.sh` and build the editor.
 > 2. Install LLVM from your distribution (`sudo apt install llvm` on Debian and Ubuntu), then run:
 >    ```
 >    ./SetupWin64.sh
