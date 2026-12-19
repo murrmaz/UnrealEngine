@@ -264,6 +264,12 @@ public class Win64Platform : Platform
 	void StageBootstrapExecutable(DeploymentContext SC, string ExeName, FileReference TargetFile, StagedFileReference StagedRelativeTargetPath, string StagedArguments, Dictionary<UnrealArch,StagedFileReference> PerArchitectureStagedRelativeTargetPath = null)
 	{
 		UnrealTargetPlatform BootstrapPlatform = (BootstrapExePlatform ?? SC.StageTargetPlatform.PlatformType);
+		if (OperatingSystem.IsLinux() && BootstrapPlatform == UnrealTargetPlatform.Win64 && !Unreal.IsEngineInstalled())
+		{
+			StageLinkedBootstrapExecutable(SC, ExeName, StagedArguments, PerArchitectureStagedRelativeTargetPath ?? new() { [UnrealArch.X64] = StagedRelativeTargetPath });
+			return;
+		}
+
 		FileReference InputFile = FileReference.Combine(SC.LocalRoot, "Engine", "Binaries", BootstrapPlatform.ToString(), String.Format("BootstrapPackagedGame-{0}-Shipping.exe", BootstrapPlatform));
 		if(FileReference.Exists(InputFile))
 		{
@@ -350,6 +356,28 @@ public class Win64Platform : Platform
 			// Copy it to the staging directory
 			SC.StageFile(StagedFileType.SystemNonUFS, IntermediateFile, new StagedFileReference(ExeName));
 		}
+	}
+
+	/// <summary>
+	/// Stages a bootstrap executable on a host which cannot patch it, with the resources that StageBootstrapExecutable sets
+	/// </summary>
+	void StageLinkedBootstrapExecutable(DeploymentContext SC, string ExeName, string StagedArguments, Dictionary<UnrealArch, StagedFileReference> StagedTargetPaths)
+	{
+		Dictionary<int, string> Resources = new() { [202] = StagedArguments, [205] = "" };
+		foreach ((UnrealArch Architecture, StagedFileReference StagedTargetPath) in StagedTargetPaths)
+		{
+			int ResourceId = Architecture == UnrealArch.X64 ? 201 : Architecture == UnrealArch.Arm64 ? 203 : Architecture == UnrealArch.Arm64ec ? 204
+				: throw new AutomationException("Unexpected architecture {0} for bootstrap executable", Architecture);
+			Resources[ResourceId] = StagedTargetPath.ToString().Replace('/', '\\');
+		}
+		if (ShouldStageGameInputWindowsRedist(SC))
+		{
+			Resources[206] = "";
+		}
+
+		FileReference IntermediateFile = FileReference.Combine(SC.ProjectRoot, "Intermediate", "Staging", ExeName);
+		BootstrapLinker.Link(SC.RawProjectPath, Resources, IntermediateFile);
+		SC.StageFile(StagedFileType.SystemNonUFS, IntermediateFile, new StagedFileReference(ExeName));
 	}
 
 	public override string GetCookPlatform(bool bDedicatedServer, bool bIsClientOnly)

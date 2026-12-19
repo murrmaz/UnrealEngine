@@ -7,7 +7,6 @@
 > - Linux x64 hosts only. Building on Windows or Mac with this fork is untested.
 > - Windows x64 games only, not the Windows editor. Test your game on a real Windows PC before you release it.
 > - DirectX 12 with Shader Model 6 only. Shader Model 5 needs a compiler that only runs on Windows.
-> - The packaged game has no launcher `.exe` in its top folder. Start the one in `<Game>/Binaries/Win64`.
 > - ISPC is off for Windows builds, so some CPU-heavy code, such as physics, uses slower C++ versions.
 >
 > **Setup**
@@ -36,8 +35,9 @@
 > ```
 > Engine/Build/BatchFiles/Linux/Build.sh MyGameEditor Linux Development -Project=/path/to/MyGame.uproject
 > Engine/Build/BatchFiles/Linux/Build.sh MyGame Win64 Development -Project=/path/to/MyGame.uproject
-> Engine/Build/BatchFiles/RunUAT.sh BuildCookRun -project=/path/to/MyGame.uproject -platform=Win64 -clientconfig=Development -cook -stage -pak -archive -archivedirectory=/path/to/output
+> Engine/Build/BatchFiles/RunUAT.sh BuildCookRun -project=/path/to/MyGame.uproject -platform=Win64 -clientconfig=Development -cook -stage -pak -prereqs -archive -archivedirectory=/path/to/output
 > ```
+> Players start `MyGame.exe` in the top folder of the package. It offers to install the Visual C++ runtime if the PC doesn't have it.
 
 Unreal Engine
 =============
