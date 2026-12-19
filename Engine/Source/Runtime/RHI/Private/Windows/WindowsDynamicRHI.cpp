@@ -533,6 +533,24 @@ static TArray<EShaderPlatform> ParseShaderPlatformsConfig(const TCHAR* InSetting
 	TArray<FString> TargetedShaderFormats;
 	GConfig->GetArray(TEXT("/Script/WindowsTargetPlatform.WindowsTargetSettings"), InSettingName, TargetedShaderFormats, GEngineIni);
 
+#if UE_WINDOWS_COOKED_WITHOUT_FXC
+	// Match what was cooked: PCD3D_SM6 in place of every format that needs FXC. See GenericWindowsTargetPlatformSettings.h.
+	if (FCString::Strcmp(InSettingName, TEXT("D3D12TargetedShaderFormats")) == 0)
+	{
+		// D3D11 isn't available, so a project that targets it runs on D3D12
+		TArray<FString> D3D11ShaderFormats;
+		GConfig->GetArray(TEXT("/Script/WindowsTargetPlatform.WindowsTargetSettings"), TEXT("D3D11TargetedShaderFormats"), D3D11ShaderFormats, GEngineIni);
+		TargetedShaderFormats.Append(D3D11ShaderFormats);
+	}
+	for (FString& ShaderFormat : TargetedShaderFormats)
+	{
+		if (ShaderFormat == TEXT("PCD3D_SM5") || ShaderFormat == TEXT("PCD3D_ES31"))
+		{
+			ShaderFormat = TEXT("PCD3D_SM6");
+		}
+	}
+#endif
+
 	TArray<EShaderPlatform> ShaderPlatforms;
 	ShaderPlatforms.Reserve(TargetedShaderFormats.Num());
 
@@ -622,7 +640,7 @@ FParsedWindowsDynamicRHIConfig ParseWindowsDynamicRHIConfig()
 
 	Config.DefaultRHI = ParseDefaultWindowsRHI();
 
-	const bool bAllowD3D11 = CVarD3D11Allow.GetValueOnGameThread();
+	const bool bAllowD3D11 = !UE_WINDOWS_COOKED_WITHOUT_FXC && CVarD3D11Allow.GetValueOnGameThread();
 	if (bAllowD3D11)
 	{
 		Config.RHIConfigs[(int32)EWindowsRHI::D3D11] = ParseWindowsRHIConfig(TEXT("D3D11TargetedShaderFormats"));
@@ -973,7 +991,11 @@ static EWindowsRHI ChooseDefaultRHI(const FParsedWindowsDynamicRHIConfig& Config
 		}
 	}
 
+#if UE_WINDOWS_COOKED_WITHOUT_FXC
+	return EWindowsRHI::D3D12;
+#else
 	return EWindowsRHI::D3D11;
+#endif
 }
 
 static TOptional<EWindowsRHI> ChoosePreferredRHI(EWindowsRHI InDefaultRHI)

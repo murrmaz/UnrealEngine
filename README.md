@@ -6,7 +6,7 @@
 > **Limits**
 > - Linux x64 hosts only. Building on Windows or Mac with this fork is untested.
 > - Windows x64 games only, not the Windows editor. Test your game on a real Windows PC before you release it.
-> - DirectX 12 with Shader Model 6 only. Shader Model 5 needs a compiler that only runs on Windows.
+> - DirectX 12 with Shader Model 6 only, whatever the project asks for. DirectX 11 and Shader Model 5 need a compiler that only runs on Windows.
 > - ISPC is off for Windows builds, so some CPU-heavy code, such as physics, uses slower C++ versions.
 >
 > **Setup**
@@ -21,17 +21,9 @@
 >    Engine/Build/BatchFiles/Linux/Build.sh BlankProgram Win64 Development
 >    ```
 >
-> **Package a C++ game**
+> **Package a game**
 >
-> In your project's `Config/DefaultEngine.ini`, choose DirectX 12 and Shader Model 6:
-> ```ini
-> [/Script/WindowsTargetPlatform.WindowsTargetSettings]
-> DefaultGraphicsRHI=DefaultGraphicsRHI_DX12
-> -D3D12TargetedShaderFormats=PCD3D_SM5
-> +D3D12TargetedShaderFormats=PCD3D_SM6
-> -D3D11TargetedShaderFormats=PCD3D_SM5
-> ```
-> Then build and package the game with one command:
+> In the editor, choose **Platforms > Windows > Package Project** and pick an output folder. Or do the same from a terminal:
 > ```
 > Engine/Build/BatchFiles/RunUAT.sh BuildCookRun -project=/path/to/MyGame.uproject -platform=Win64 -clientconfig=Development -build -cook -stage -pak -prereqs -archive -archivedirectory=/path/to/output
 > ```

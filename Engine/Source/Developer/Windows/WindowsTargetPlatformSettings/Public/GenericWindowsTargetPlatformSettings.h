@@ -18,6 +18,11 @@
 #define LOCTEXT_NAMESPACE "TGenericWindowsTargetPlatformSettings"
 #define WIN_SECTION_TEXT TEXT("/Script/WindowsTargetPlatform.WindowsTargetSettings")
 
+#if !PLATFORM_WINDOWS
+// Shared by all the target platforms below, so that they log a replaced shader format once
+inline bool GLoggedWindowsShaderFormatReplacement = false;
+#endif
+
 /**
  * Template for Windows target platforms settings
  */
@@ -140,6 +145,12 @@ public:
 			OutFormats.AddUnique(NAME_VULKAN_SM5);
 			OutFormats.AddUnique(NAME_PCD3D_ES3_1_DXC);
 			OutFormats.AddUnique(NAME_PCD3D_ES3_1);
+
+#if !PLATFORM_WINDOWS
+			// These need FXC, which only runs on Windows
+			OutFormats.Remove(NAME_PCD3D_SM5);
+			OutFormats.Remove(NAME_PCD3D_ES3_1);
+#endif
 		}
 	}
 
@@ -162,6 +173,20 @@ public:
 
 			for (const FString& NewShaderFormat : NewTargetedShaderFormats)
 			{
+#if !PLATFORM_WINDOWS
+				// Cook PCD3D_SM6 in place of every format that needs FXC, which only runs on Windows.
+				// The game does the same when it picks an RHI: see UE_WINDOWS_COOKED_WITHOUT_FXC in WindowsDynamicRHI.cpp.
+				if (NewShaderFormat == TEXT("PCD3D_SM5") || NewShaderFormat == TEXT("PCD3D_ES31"))
+				{
+					if (!GLoggedWindowsShaderFormatReplacement)
+					{
+						GLoggedWindowsShaderFormatReplacement = true;
+						UE_LOGF(LogInit, Display, "Windows: using DirectX 12 with Shader Model 6 in place of %ls (from %ls), which can only be compiled on Windows.", *NewShaderFormat, Name);
+					}
+					TargetedShaderFormats.AddUnique(TEXT("PCD3D_SM6"));
+					continue;
+				}
+#endif
 				TargetedShaderFormats.AddUnique(NewShaderFormat);
 			}
 		}

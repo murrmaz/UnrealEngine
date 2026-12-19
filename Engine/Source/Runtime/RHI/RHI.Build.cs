@@ -22,6 +22,9 @@ public class RHI : ModuleRules
 		if (Target.Platform.IsInGroup(UnrealPlatformGroup.Windows))
 		{
 			PrivateDependencyModuleNames.Add("WindowsD3D");
+
+			// Games built on other hosts are cooked there too, without FXC, so they have no shader model 5 (or D3D11) shaders
+			PrivateDefinitions.Add("UE_WINDOWS_COOKED_WITHOUT_FXC=" + (OperatingSystem.IsWindows() ? "0" : "1"));
 		}
 
 		// Platforms append their entries in UEBuildPlatform.AddPlatformStaticShaders
