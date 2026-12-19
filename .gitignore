@@ -172,6 +172,9 @@
 !/Engine/Binaries/DotNET/GitDependencies.dll
 !/Engine/Binaries/DotNET/GitDependencies.runtimeconfig.json
 
+# llvm-rc is part of this fork, not of Epic's binaries (see Engine/Build/BatchFiles/Linux/BuildLLVMRC.sh)
+!/Engine/Binaries/Linux/EpicClang/*/bin/x64/llvm-rc
+
 # Add Horde dockerfiles
 !/Engine/Source/Programs/Horde/**/Dockerfile
 

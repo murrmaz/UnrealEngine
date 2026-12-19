@@ -1,21 +1,22 @@
 > [!NOTE]
-> **This is an unofficial fork of Unreal Engine 6 that builds Windows games on Linux.** It isn't affiliated with or supported by Epic Games. It follows Epic's `ue6-main`, and Epic's own README starts below this section.
+> **This is an unofficial fork of Unreal Engine 6. It allows game development on Linux hosts that wish to target Windows (cross-compile) and Linux (native compilation) machines.** It isn't affiliated with or supported by Epic Games. It follows Epic's `ue6-main`, and Epic's own README starts below this section.
 >
 > Build, cook and package a Windows game from a Linux PC, without a Windows machine, a virtual machine or Wine.
 >
 > **Limits**
-> - Linux x64 hosts only. Building on Windows or Mac with this fork is untested.
-> - Windows x64 games only, not the Windows editor. Test your game on a real Windows PC before you release it.
-> - DirectX 12 with Shader Model 6 only, whatever the project asks for. DirectX 11 and Shader Model 5 need a compiler that only runs on Windows.
-> - ISPC is off for Windows builds, so some CPU-heavy code, such as physics, uses slower C++ versions.
+> - Linux x64 hosts only.
+>   - Building and packaging games on non-Linux hosts is untested.
+> - DirectX 12 with Shader Model 6 only.
+>   - DirectX 11 and Shader Model 5 need a compiler that only runs on Windows.
+> - ISPC is disabled for Windows builds
+>   - Some CPU-heavy code, such as Chaos Physics and Cloth solvers, uses slower C++ versions, which may affect game performance on Windows.
 >
 > **Setup**
-> 1. Install LLVM from your Linux distribution (`sudo apt install llvm` on Ubuntu and Debian-based distros).
-> 2. Follow Epic's [Linux steps](#linux) to clone this repository.
-> 3. Run `./Setup.sh` to download the engine's files and compiler.
-> 4. Run `./SetupWin64.sh`. It adds LLVM's resource compiler to the Unreal Engine's toolchain. Then it asks you to accept Microsoft's license terms and downloads the Windows SDK and MSVC files. Those are Microsoft's files, and they aren't part of this repository.
-> 5. Run `./GenerateProjectFiles.sh`, then `make`, to build the Unreal Editor.
-> 6. Run `Engine/Binaries/Linux/UnrealEditor` to start it.
+> 1. Follow Epic's [Linux steps](#linux) to clone this repository.
+> 2. Run `./Setup.sh` to download the engine's files and compiler.
+> 3. Run `./SetupWin64.sh`. It asks you to accept Microsoft's license terms, then downloads the Windows SDK and MSVC files. Those are Microsoft's files, and they aren't part of this repository.
+> 4. Run `./GenerateProjectFiles.sh`, then `make`, to build the Unreal Editor.
+> 5. Run `Engine/Binaries/Linux/UnrealEditor` to start it.
 >
 > **Package a game**
 >

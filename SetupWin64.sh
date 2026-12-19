@@ -4,7 +4,7 @@
 # usage: ./SetupWin64.sh [--accept-license]
 #   --accept-license   accept Microsoft's license terms without being asked, for unattended use
 #
-# 1. Links llvm-rc, LLVM's resource compiler, from your system into the engine's compiler folder, which doesn't include it.
+# 1. Checks that llvm-rc, LLVM's resource compiler, works. It is part of this repository (see Engine/Build/BatchFiles/Linux/BuildLLVMRC.sh).
 # 2. Downloads the Windows SDK and the MSVC headers and libraries from Microsoft with xwin (https://github.com/Jake-Shadle/xwin).
 #    They are Microsoft software under Microsoft's license terms, so they are not part of this repository.
 #
@@ -61,24 +61,11 @@ shopt -s nullglob
 CLANG_DIRS=("$CLANG_ROOT"/*/bin/x64)
 [ ${#CLANG_DIRS[@]} -gt 0 ] || fail "there is no compiler in $CLANG_ROOT. Run Setup.sh first."
 
-SYSTEM_RC=
 for CLANG_DIR in "${CLANG_DIRS[@]}"; do
-	RC="$PWD/$CLANG_DIR/llvm-rc"
-	if works "$RC"; then
-		echo "llvm-rc: already in $CLANG_DIR"
-		continue
-	fi
-	if [ -z "$SYSTEM_RC" ]; then
-		# Newest version first, then whatever is on PATH
-		while IFS= read -r CANDIDATE; do
-			if [ -n "$CANDIDATE" ] && works "$CANDIDATE"; then SYSTEM_RC="$CANDIDATE"; break; fi
-		done < <(printf '%s\n' /usr/lib/llvm-*/bin/llvm-rc /usr/lib64/llvm*/bin/llvm-rc | sort -rV; command -v llvm-rc || true)
-		[ -n "$SYSTEM_RC" ] || fail "no working llvm-rc was found. Install LLVM, then run this script again:" \
-			"  Debian, Ubuntu:  sudo apt install llvm" "  Fedora:          sudo dnf install llvm" "  Arch:            sudo pacman -S llvm"
-	fi
-	if [ -e "$RC" ] && [ ! -L "$RC" ]; then fail "$RC exists but doesn't work. Move it away, then run this script again."; fi
-	ln -sfn "$SYSTEM_RC" "$RC"
-	echo "llvm-rc: linked $SYSTEM_RC into $CLANG_DIR"
+	works "$PWD/$CLANG_DIR/llvm-rc" || fail "$CLANG_DIR/llvm-rc is missing or doesn't work." \
+		"To restore it:  git checkout -- $CLANG_DIR/llvm-rc" \
+		"If EpicClang was updated, build a matching one:  Engine/Build/BatchFiles/Linux/BuildLLVMRC.sh"
+	echo "llvm-rc: works"
 done
 
 # --- Windows SDK and MSVC ---
