@@ -15,7 +15,7 @@
 >    ```
 >    ./SetupWin64.sh
 >    ```
->    It adds LLVM's resource compiler to the engine's toolchain. Then it asks you to accept Microsoft's license terms and downloads the Windows SDK and MSVC files with [xwin](https://github.com/Jake-Shadle/xwin). Those are Microsoft's files, and they aren't part of this repository.
+>    It adds LLVM's resource compiler to the engine's toolchain. Then it asks you to accept Microsoft's license terms and downloads the Windows SDK and MSVC files. Those are Microsoft's files, and they aren't part of this repository.
 > 3. Check that it works by building a small Windows program:
 >    ```
 >    Engine/Build/BatchFiles/Linux/Build.sh BlankProgram Win64 Development
