@@ -1951,6 +1951,12 @@ namespace UnrealBuildTool
 				rules.DynamicallyLoadedModuleNames.Add("WindowsTargetPlatform");
 			}
 
+			// Project Settings > Platforms > Windows
+			if (moduleName == "Engine" && target.bBuildEditor)
+			{
+				rules.DynamicallyLoadedModuleNames.Add("WindowsPlatformEditor");
+			}
+
 			if (moduleName == ShaderFormatAnchorModuleName &&
 				(target.bForceBuildShaderFormats || (!target.bBuildRequiresCookedData && target.bBuildWithEditorOnlyData && target.Type != TargetType.Program)))
 			{

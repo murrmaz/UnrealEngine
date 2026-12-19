@@ -22,6 +22,7 @@
 #include "Styling/AppStyle.h"
 #include "EditorDirectories.h"
 #include "PropertyHandle.h"
+#include "PropertyRestriction.h"
 #include "DetailLayoutBuilder.h"
 #include "DetailWidgetRow.h"
 #include "IDetailPropertyRow.h"
@@ -205,6 +206,13 @@ void FWindowsTargetSettingsDetails::CustomizeDetails( IDetailLayoutBuilder& Deta
 {
 	// Setup the supported/targeted RHI property view
 	ITargetPlatformSettings* TargetPlatformSettings = FModuleManager::GetModuleChecked<ITargetPlatformSettingsModule>("WindowsTargetPlatformSettings").GetTargetPlatformSettings()[0];
+
+#if !PLATFORM_WINDOWS
+	// D3D11 shaders can only be compiled on Windows
+	TSharedRef<FPropertyRestriction> D3D11Restriction = MakeShared<FPropertyRestriction>(LOCTEXT("D3D11NeedsWindows", "DirectX 11 shaders can only be compiled on Windows."));
+	D3D11Restriction->AddDisabledValue(TEXT("DefaultGraphicsRHI_DX11"));
+	DetailBuilder.GetProperty(TEXT("DefaultGraphicsRHI"))->AddRestriction(D3D11Restriction);
+#endif
 
 	D3D12TargetShaderFormatsDetails = MakeShareable(new FShaderFormatsPropertyDetails(&DetailBuilder, TEXT("D3D12TargetedShaderFormats"), TEXT("D3D12 Targeted Shader Formats")));
 	D3D12TargetShaderFormatsDetails->CreateTargetShaderFormatsPropertyView(TargetPlatformSettings, &GetFriendlyNameForWindowsShaderPlatformCheckbox, &FilterShaderPlatform_D3D12, ECategoryPriority::Important);
