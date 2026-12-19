@@ -10,16 +10,12 @@
 > - ISPC is off for Windows builds, so some CPU-heavy code, such as physics, uses slower C++ versions.
 >
 > **Setup**
-> 1. Follow Epic's [Linux steps](#linux) to clone this repository, run `Setup.sh` and build the editor.
-> 2. Install LLVM from your distribution (`sudo apt install llvm` on Debian and Ubuntu), then run:
->    ```
->    ./SetupWin64.sh
->    ```
->    It adds LLVM's resource compiler to the engine's toolchain. Then it asks you to accept Microsoft's license terms and downloads the Windows SDK and MSVC files. Those are Microsoft's files, and they aren't part of this repository.
-> 3. Check that it works by building a small Windows program:
->    ```
->    Engine/Build/BatchFiles/Linux/Build.sh BlankProgram Win64 Development
->    ```
+> 1. Install LLVM from your Linux distribution (`sudo apt install llvm` on Ubuntu and Debian-based distros).
+> 2. Follow Epic's [Linux steps](#linux) to clone this repository.
+> 3. Run `./Setup.sh` to download the engine's files and compiler.
+> 4. Run `./SetupWin64.sh`. It adds LLVM's resource compiler to the Unreal Engine's toolchain. Then it asks you to accept Microsoft's license terms and downloads the Windows SDK and MSVC files. Those are Microsoft's files, and they aren't part of this repository.
+> 5. Run `./GenerateProjectFiles.sh`, then `make`, to build the Unreal Editor.
+> 6. Run `Engine/Binaries/Linux/UnrealEditor` to start it.
 >
 > **Package a game**
 >
@@ -27,7 +23,7 @@
 > ```
 > Engine/Build/BatchFiles/RunUAT.sh BuildCookRun -project=/path/to/MyGame.uproject -platform=Win64 -clientconfig=Development -build -cook -stage -pak -prereqs -archive -archivedirectory=/path/to/output
 > ```
-> The first time takes a while, because it compiles the engine for Windows too. The game is in the `Windows` folder of the output directory.
+> The first time takes a while, because it compiles the Unreal Engine for Windows too. The game is in the `Windows` folder of the output directory.
 >
 > Players start `MyGame.exe` in the top folder of the package. It offers to install the Visual C++ runtime if the PC doesn't have it.
 >
