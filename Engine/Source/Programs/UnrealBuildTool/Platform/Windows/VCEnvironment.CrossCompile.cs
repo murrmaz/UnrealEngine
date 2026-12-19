@@ -59,7 +59,7 @@ namespace UnrealBuildTool
 			FileReference toolPath = FileReference.Combine(compilerBinDir, $"llvm-rc{BuildHostPlatform.Current.BinarySuffix}");
 			if (!FileReference.Exists(toolPath))
 			{
-				throw new BuildException("Unable to find {0}, which is required to compile Windows resources on this host. Install a version of the compiler toolchain which includes it.", toolPath);
+				throw new BuildException("Unable to find {0}, which is required to compile Windows resources on this host. To set it up, run \"{1}\".", toolPath, MicrosoftPlatformSDK.CrossCompileSetupScript);
 			}
 			return toolPath;
 		}

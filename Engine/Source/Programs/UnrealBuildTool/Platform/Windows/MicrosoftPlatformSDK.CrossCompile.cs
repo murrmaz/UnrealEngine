@@ -43,6 +43,11 @@ namespace UnrealBuildTool
 			return DirectoryReference.Exists(DirectoryReference.Combine(hostSdkDir, "Win64"));
 		}
 
+		/// <summary>
+		/// The script which sets up a cross compiling host
+		/// </summary>
+		public static FileReference CrossCompileSetupScript => FileReference.Combine(Unreal.RootDirectory, "SetupWin64.sh");
+
 		/// <inheritdoc/>
 		public override string? GetMissingSDKHelp() => IsCrossCompiling ? GetCrossCompileSdkHelp(UnrealArch.X64) : null;
 
@@ -53,20 +58,11 @@ namespace UnrealBuildTool
 		/// <returns>Instructions for the user</returns>
 		public static string GetCrossCompileSdkHelp(UnrealArch architecture)
 		{
-			// The versions come from Windows_SDK.json. xwin names the MSVC version as the Visual Studio component does, and the SDK version without its last part.
-			string sdkVersion = SDK.GetMainVersion();
-			string xwinSdkVersion = String.Join('.', sdkVersion.Split('.').Take(3));
-			string xwinMsvcVersion = s_visualStudio2026SuggestedComponents
-				.Select(x => Regex.Match(x, @"\.VC\.(\d+\.\d+\.\d+\.\d+)\.x86\.x64$"))
-				.Where(x => x.Success)
-				.Select(x => $" --crt-version {x.Groups[1].Value}")
-				.FirstOrDefault("");
-			string xwinArch = architecture.bIsX64 ? "" : " --arch x86_64,aarch64";
-			return String.Join(Environment.NewLine,
-				$"Building for Windows on {BuildHostPlatform.Current.Platform} needs the Windows SDK ({sdkVersion}) and the MSVC headers and libraries ({MinimumVisualCppVersion} or later).",
-				"They are Microsoft software and are not included with the Unreal Engine. You can download them with the xwin utility (https://github.com/Jake-Shadle/xwin):",
-				"",
-				$"  xwin --manifest-version 18{xwinMsvcVersion} --sdk-version {xwinSdkVersion}{xwinArch} --include-atl --include-debug-runtime splat --use-winsysroot-style --preserve-ms-arch-notation --include-debug-libs --disable-symlinks --output \"{DirectoryReference.Combine(InTreeHostSdkDir, "Win64")}\"");
+			string help = $"Building for Windows on {BuildHostPlatform.Current.Platform} needs the Windows SDK ({SDK.GetMainVersion()}) and the MSVC headers and libraries ({MinimumVisualCppVersion} or later)."
+				+ $"{Environment.NewLine}They are Microsoft software and are not included with the Unreal Engine. ";
+			return architecture.bIsX64
+				? help + $"To download them, run:{Environment.NewLine}{Environment.NewLine}  \"{CrossCompileSetupScript}\""
+				: help + $"{CrossCompileSetupScript.GetFileName()} only installs them for x64, not {architecture}.";
 		}
 
 		/// <summary>
