@@ -31,12 +31,12 @@
 > +D3D12TargetedShaderFormats=PCD3D_SM6
 > -D3D11TargetedShaderFormats=PCD3D_SM5
 > ```
-> Then build the editor and the game, and package them:
+> Then build and package the game with one command:
 > ```
-> Engine/Build/BatchFiles/Linux/Build.sh MyGameEditor Linux Development -Project=/path/to/MyGame.uproject
-> Engine/Build/BatchFiles/Linux/Build.sh MyGame Win64 Development -Project=/path/to/MyGame.uproject
-> Engine/Build/BatchFiles/RunUAT.sh BuildCookRun -project=/path/to/MyGame.uproject -platform=Win64 -clientconfig=Development -cook -stage -pak -prereqs -archive -archivedirectory=/path/to/output
+> Engine/Build/BatchFiles/RunUAT.sh BuildCookRun -project=/path/to/MyGame.uproject -platform=Win64 -clientconfig=Development -build -cook -stage -pak -prereqs -archive -archivedirectory=/path/to/output
 > ```
+> The first time takes a while, because it compiles the engine for Windows too. The game is in the `Windows` folder of the output directory.
+>
 > Players start `MyGame.exe` in the top folder of the package. It offers to install the Visual C++ runtime if the PC doesn't have it.
 >
 > To give the game and its launcher your own icon, save it as `Build/Windows/Application.ico` in your project. Otherwise they use the default Unreal icon.
