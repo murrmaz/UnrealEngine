@@ -28,6 +28,9 @@ namespace AutomationTool
 			FileReference LogLocation = GetUBTLogLocationFromArgs(Env, CommandLine);
 			CommandLine += String.Format(" -log=\"{0}\"", LogLocation);
 
+			// Wait for other builds, like the one an open editor starts, instead of failing
+			CommandLine += " -WaitMutex";
+
 			CommandLine = $"\"{UnrealBuildToolDll}\" {CommandLine}";
 			IProcessResult Result = Run(Unreal.DotnetPath.FullName, CommandLine, Options: ERunOptions.AllowSpew | ERunOptions.NoStdOutCapture | ERunOptions.UTF8Output);
 			if (Result.ExitCode != 0)
